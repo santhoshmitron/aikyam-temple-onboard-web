@@ -1,0 +1,147 @@
+# ============================================================
+# 🔧 General System Files
+# ============================================================
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+*.bak
+*.orig
+
+# ============================================================
+# 🧩 Node.js / React / Frontend
+# ============================================================
+node_modules/
+dist/
+build/
+coverage/
+.next/
+out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vscode/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# ============================================================
+# ☕ Java / Spring Boot / Maven / Gradle
+# ============================================================
+target/
+bin/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+*.iml
+.gradle/
+mvnw.*
+!mvnw.cmd
+!mvnw
+!gradlew
+!gradlew.bat
+
+# ============================================================
+# 🐍 Python / Backend scripts
+# ============================================================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pdb
+.env/
+venv/
+ENV/
+env/
+*.egg
+*.egg-info/
+.eggs/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ============================================================
+# 🧰 Logs & Reports
+# ============================================================
+*.log
+logs/
+*.out
+*.err
+npm-debug.log*
+yarn-debug.log*
+test-output/
+TEST*.xml
+*.coverage
+
+# ============================================================
+# 🧠 Environment / Secrets / Credentials
+# ============================================================
+.env
+.env.*
+!.env.example
+secrets.json
+config.json
+credentials.json
+*.pem
+*.key
+*.crt
+
+# ============================================================
+# 💻 IDE & Editor settings
+# ============================================================
+.idea/
+.vscode/
+*.sublime-workspace
+*.sublime-project
+*.code-workspace
+*.project
+*.classpath
+.settings/
+
+# ============================================================
+# 📦 OS-generated files
+# ============================================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ============================================================
+# 📁 Temporary / Cache folders
+# ============================================================
+.cache/
+.tmp/
+.temp/
+__MACOSX/
+*.lock
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# ============================================================
+# 🎨 Media / Large Assets (if not needed in repo)
+# ============================================================
+*.mp4
+*.tiff
+*.avi
+*.flv
+*.mov
+*.wmv
+*.zip
+*.tar
+*.gz
+*.rar
+*.7z
+
+# ============================================================
+# 🧪 Docker / Container
+# ============================================================
+Dockerfile*
+docker-compose*.yml
+*.pid

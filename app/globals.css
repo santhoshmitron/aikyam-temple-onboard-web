@@ -1,0 +1,118 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', sans-serif;
+  }
+  
+  body {
+    @apply bg-gradient-to-br from-saffron-50 via-saffron-100 to-maroon-50 min-h-screen;
+    background-attachment: fixed;
+  }
+}
+
+@layer components {
+  .divine-gradient {
+    @apply bg-gradient-to-br from-saffron-50 via-saffron-200 to-maroon-100;
+  }
+  
+  .divine-shadow {
+    box-shadow: 0 10px 25px -5px rgba(242, 115, 10, 0.1), 0 10px 10px -5px rgba(242, 115, 10, 0.04);
+  }
+  
+  .divine-glow {
+    box-shadow: 0 0 20px rgba(242, 115, 10, 0.3);
+  }
+  
+  .temple-pattern {
+    background-image: 
+      radial-gradient(circle at 25% 25%, rgba(242, 115, 10, 0.1) 0%, transparent 50%),
+      radial-gradient(circle at 75% 75%, rgba(188, 66, 0, 0.1) 0%, transparent 50%);
+  }
+  
+  .om-symbol {
+    font-family: 'Noto Serif', serif;
+    font-size: 2rem;
+    color: #f2730a;
+    animation: om-pulse 2s ease-in-out infinite;
+  }
+  
+  .divine-button {
+    @apply bg-gradient-to-r from-saffron-500 to-saffron-600 hover:from-saffron-600 hover:to-saffron-700 text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300 transform hover:scale-105 hover:shadow-lg;
+  }
+  
+  .divine-input {
+    @apply w-full px-4 py-3 border-2 border-saffron-200 rounded-xl focus:border-saffron-400 focus:ring-2 focus:ring-saffron-200 transition-all duration-300 bg-white/80 backdrop-blur-sm;
+  }
+  
+  .divine-card {
+    @apply bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-saffron-100 p-6 transition-all duration-300 hover:shadow-2xl hover:scale-105;
+  }
+}
+
+@layer utilities {
+  .text-divine {
+    @apply text-saffron-700;
+  }
+  
+  .bg-divine {
+    @apply bg-gradient-to-r from-saffron-400 to-saffron-600;
+  }
+  
+  .border-divine {
+    @apply border-saffron-300;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #fef7ed;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(to bottom, #f2730a, #bc4200);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(to bottom, #e35a00, #953500);
+}
+
+/* Om animation keyframes */
+@keyframes om-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+}
+
+/* Floating animation */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Glow animation */
+@keyframes glow {
+  0% {
+    box-shadow: 0 0 5px #f2730a;
+  }
+  100% {
+    box-shadow: 0 0 20px #f2730a, 0 0 30px #f2730a;
+  }
+}

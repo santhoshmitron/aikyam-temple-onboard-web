@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.shriaikyam.com/core/api/v1'
+import { getPublicApiBaseUrl } from '@/lib/env'
 
 export async function GET(
   request: NextRequest,
@@ -26,6 +25,14 @@ export async function PUT(
   return handleRequest(request, resolvedParams, 'PUT')
 }
 
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> }
+) {
+  const resolvedParams = await params
+  return handleRequest(request, resolvedParams, 'PATCH')
+}
+
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
@@ -39,7 +46,7 @@ export async function OPTIONS() {
     status: 200,
     headers: {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },
   })
@@ -54,14 +61,23 @@ async function handleRequest(
     const path = params.path.join('/')
     const url = new URL(request.url)
     const searchParams = url.searchParams.toString()
-    
-    // Ensure API_BASE_URL doesn't end with / and path doesn't start with /
-    const baseUrl = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
+
+    const apiBase = getPublicApiBaseUrl()
+    if (!apiBase) {
+      return NextResponse.json(
+        {
+          message:
+            'API proxy is not configured: set NEXT_PUBLIC_API_URL in .env (see .env.example).',
+        },
+        { status: 503 }
+      )
+    }
+    const baseUrl = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase
     const cleanPath = path.startsWith('/') ? path.slice(1) : path
     const fullUrl = `${baseUrl}/${cleanPath}${searchParams ? `?${searchParams}` : ''}`
 
     console.log(`[Proxy] ${method} ${fullUrl}`)
-    console.log(`[Proxy] Base URL: ${API_BASE_URL}, Path: ${path}`)
+    console.log(`[Proxy] Base URL: ${baseUrl}, Path: ${path}`)
 
     // Get request body if it exists
     let body = null
@@ -85,7 +101,7 @@ async function handleRequest(
     const backendHeaders: Record<string, string> = {
       'Content-Type': 'application/json',
     }
-    
+
     // Only forward Authorization header if present
     const authHeader = request.headers.get('authorization')
     if (authHeader) {
@@ -119,7 +135,7 @@ async function handleRequest(
     }
 
     console.log('[Proxy] Response data:', data)
-    
+
     // Log error details for debugging
     if (response.status >= 400) {
       console.error('[Proxy] Error response:', {
@@ -134,7 +150,7 @@ async function handleRequest(
       status: response.status,
       headers: {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       },
     })
@@ -145,19 +161,19 @@ async function handleRequest(
       name: error.name,
       cause: error.cause,
     })
-    
+
     // Return detailed error in development
     const errorResponse: any = {
       error: error.message || 'Proxy request failed',
       path: params.path.join('/'),
       method,
     }
-    
+
     if (process.env.NODE_ENV === 'development') {
       errorResponse.stack = error.stack
       errorResponse.details = error.cause || error.toString()
     }
-    
+
     return NextResponse.json(errorResponse, { status: 500 })
   }
 }

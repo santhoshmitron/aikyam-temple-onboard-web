@@ -1,6 +1,7 @@
 'use client'
 
 import { useAuth } from '@/lib/auth-context'
+import { isTokenExpired } from '@/lib/auth'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import TempleHeader from '@/components/TempleHeader'
@@ -12,9 +13,6 @@ import {
   Plus,
   RefreshCw,
   MapPin,
-  Phone,
-  Globe,
-  Clock,
   Info,
 } from 'lucide-react'
 import LoadingSpinner from '@/components/LoadingSpinner'
@@ -45,7 +43,7 @@ interface Temple {
 }
 
 export default function Dashboard() {
-  const { user, isLoading } = useAuth()
+  const { user, token, logout, isLoading } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [temples, setTemples] = useState<Temple[]>([])
@@ -56,10 +54,18 @@ export default function Dashboard() {
   const [showTempleProfile, setShowTempleProfile] = useState(false)
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      router.push('/login')
+    if (isLoading) {
+      return
     }
-  }, [user, isLoading, router])
+
+    if (!user || isTokenExpired(token)) {
+      if (user && isTokenExpired(token)) {
+        toast.error('Your session has expired. Please login again.')
+        logout()
+      }
+      router.replace('/login')
+    }
+  }, [user, token, logout, isLoading, router])
 
   // Auto-open onboarding modal if coming from login
   useEffect(() => {
@@ -111,8 +117,12 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
-    fetchTemples()
-  }, [])
+    if (!isLoading && user && !isTokenExpired(token)) {
+      fetchTemples()
+    } else if (!isLoading) {
+      setLoading(false)
+    }
+  }, [isLoading, user, token])
 
   const handleRefresh = async () => {
     setRefreshing(true)

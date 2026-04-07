@@ -2,11 +2,12 @@ import axios from 'axios'
 import snakecaseKeys from 'snakecase-keys'
 import camelcaseKeys from 'camelcase-keys'
 import { debugAPI } from './debug-api'
+import { clearStoredAuth, getStoredAuth, persistAuth } from './auth'
+import { getPublicApiBaseUrl } from './env'
 
-// Use API proxy route to avoid CORS issues
-const API_BASE_URL = typeof window !== 'undefined' 
-  ? '/api/proxy' // Use Next.js API route proxy in browser
-  : (process.env.NEXT_PUBLIC_API_URL || 'https://api.shriaikyam.com/core/api/v1') // Direct URL on server
+// Browser: same-origin proxy. Server: direct API base from NEXT_PUBLIC_API_URL (see lib/env.ts).
+const API_BASE_URL =
+  typeof window !== 'undefined' ? '/api/proxy' : getPublicApiBaseUrl()
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -19,23 +20,31 @@ const api = axios.create({
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('temple_connect_token')
+    if (typeof window === 'undefined') {
+      return config
+    }
+
+    const { token } = getStoredAuth()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
-    
-    // Convert to snake_case (except auth, deity, and onboard endpoints which use camelCase)
-    if (config.data && typeof config.data === 'object' && 
-        !config.url?.includes('/auth/') && 
-        !config.url?.includes('/entities/deities') &&
-        !config.url?.includes('/onboard/')) {
+
+    // Convert to snake_case (except endpoints where backend expects camelCase Jackson DTOs)
+    const skipSnakeCase =
+      config.url?.includes('/auth/') ||
+      config.url?.includes('/entities/deities') ||
+      config.url?.includes('/onboard/') ||
+      config.url?.includes('/profile/avatar') ||
+      config.url?.includes('/profile/banner')
+
+    if (config.data && typeof config.data === 'object' && !skipSnakeCase) {
       config.data = snakecaseKeys(config.data, { deep: true })
     }
-    
+
     if (config.params && typeof config.params === 'object') {
       config.params = snakecaseKeys(config.params, { deep: true })
     }
-    
+
     return config
   },
   (error) => Promise.reject(error)
@@ -72,13 +81,14 @@ api.interceptors.response.use(
         isNetworkError: true
       })
     }
-    
+
     if (error.response?.status === 401) {
-      localStorage.removeItem('temple_connect_token')
-      localStorage.removeItem('temple_connect_user')
-      window.location.href = '/login'
+      clearStoredAuth()
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.replace('/login')
+      }
     }
-    
+
     if (error.response?.data && typeof error.response.data === 'object') {
       try {
         error.response.data = camelcaseKeys(error.response.data, { deep: true })
@@ -86,7 +96,7 @@ api.interceptors.response.use(
         console.error('Error converting error response:', e)
       }
     }
-    
+
     return Promise.reject(error)
   }
 )
@@ -98,12 +108,12 @@ export const authAPI = {
     if (cleanPhone.length !== 10) {
       throw new Error('Phone number must be exactly 10 digits')
     }
-    
+
     const payload = {
       provider: 'phone',
       value: cleanPhone, // API expects just the phone number without country code
     }
-    
+
     debugAPI.logRequest('/auth/otp/request', payload)
     try {
       const response = await api.post('/auth/otp/request', payload)
@@ -126,7 +136,7 @@ export const authAPI = {
     if (cleanPhone.length !== 10) {
       throw new Error('Phone number must be exactly 10 digits')
     }
-    
+
     const payload = {
       provider: 'phone',
       value: cleanPhone, // API expects just the phone number without country code
@@ -135,17 +145,16 @@ export const authAPI = {
       deviceType: 'POSTMAN',
       appVersion: '1.0.0',
     }
-    
+
     debugAPI.logRequest('/auth/otp/verify', payload)
     const response = await api.post('/auth/otp/verify', payload)
     debugAPI.logResponse('/auth/otp/verify', response.data)
-    
+
     if (response.data.success && response.data.data) {
       const { accessToken, user } = response.data.data
-      localStorage.setItem('temple_connect_token', accessToken)
-      localStorage.setItem('temple_connect_user', JSON.stringify(user))
+      persistAuth(user, accessToken)
     }
-    
+
     return response
   },
 }
@@ -157,7 +166,7 @@ export const templeAPI = {
     if (params.status) queryParams.append('status', params.status)
     if (params.page !== undefined) queryParams.append('page', params.page.toString())
     if (params.size !== undefined) queryParams.append('size', params.size.toString())
-    
+
     const url = `/entities/temples${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
     debugAPI.logRequest(url, params)
     const response = await api.get(url)
@@ -177,6 +186,30 @@ export const templeAPI = {
     const url = `/temples/${templeId}/profile`
     debugAPI.logRequest(url, { templeId, payload })
     const response = await api.put(url, payload)
+    debugAPI.logResponse(url, response.data)
+    return response
+  },
+
+  /** PUT body: { avatarAssetId } — omit or null clears avatar (server). */
+  updateTempleProfileAvatar: async (
+    templeId: string,
+    payload: { avatarAssetId: string | null }
+  ) => {
+    const url = `/temples/${templeId}/profile/avatar`
+    debugAPI.logRequest(url, { templeId, payload })
+    const response = await api.put(url, payload)
+    debugAPI.logResponse(url, response.data)
+    return response
+  },
+
+  /** PATCH body: { bannerAssetId } — empty string clears banner (server). */
+  updateTempleProfileBanner: async (
+    templeId: string,
+    payload: { bannerAssetId: string }
+  ) => {
+    const url = `/temples/${templeId}/profile/banner`
+    debugAPI.logRequest(url, { templeId, payload })
+    const response = await api.patch(url, payload)
     debugAPI.logResponse(url, response.data)
     return response
   },
@@ -206,7 +239,7 @@ export const deityAPI = {
     if (params.page !== undefined) queryParams.append('page', params.page.toString())
     if (params.size !== undefined) queryParams.append('size', params.size.toString())
     if (params.canonicalName) queryParams.append('canonicalName', params.canonicalName)
-    
+
     const url = `/entities/deities${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
     debugAPI.logRequest(url, params)
     const response = await api.get(url)
@@ -242,13 +275,13 @@ export const deityAPI = {
   }) => {
     try {
       const searchName = deityData.canonicalName.trim().toLowerCase()
-      
+
       // First, try to find existing deity by canonical name (case-insensitive search)
       // Get a larger list to search through
-      const searchResponse = await deityAPI.listDeities({ 
+      const searchResponse = await deityAPI.listDeities({
         size: 100 // Get more results for better matching
       })
-      
+
       if (searchResponse.data.success && searchResponse.data.data?.content) {
         // Try exact match first (case-insensitive)
         let existingDeity = searchResponse.data.data.content.find(
@@ -257,7 +290,7 @@ export const deityAPI = {
             return deityName === searchName
           }
         )
-        
+
         // If no exact match, try partial match (contains)
         if (!existingDeity) {
           existingDeity = searchResponse.data.data.content.find(
@@ -268,22 +301,22 @@ export const deityAPI = {
             }
           )
         }
-        
+
         if (existingDeity) {
           const deityId = existingDeity.id || existingDeity.deityId
           console.log(`✅ Found existing deity: ${deityId} (${existingDeity.names?.canonical || existingDeity.canonicalName})`)
           return deityId
         }
       }
-      
+
       // Deity not found, try to create it
       console.log(`🆕 Creating new deity: ${deityData.canonicalName}`)
-      
+
       // Ensure canonicalName is not empty
       if (!deityData.canonicalName || deityData.canonicalName.trim() === '') {
         throw new Error('Deity canonical name is required')
       }
-      
+
       const createPayload = {
         canonicalName: deityData.canonicalName.trim(),
         localeNames: deityData.localeNames || {
@@ -300,16 +333,16 @@ export const deityAPI = {
         iconography: deityData.iconography || [],
         status: 'ACTIVE',
       }
-      
+
       console.log('Deity creation payload:', createPayload)
-      
+
       try {
         const createResponse = await deityAPI.createDeity(createPayload)
-        
+
         if (createResponse.data.success && createResponse.data.data) {
-          const deityId = createResponse.data.data.id || 
-                         createResponse.data.data.deityId ||
-                         createResponse.data.data
+          const deityId = createResponse.data.data.id ||
+            createResponse.data.data.deityId ||
+            createResponse.data.data
           console.log(`✅ Created deity: ${deityId}`)
           return deityId
         } else {
@@ -317,11 +350,11 @@ export const deityAPI = {
         }
       } catch (createError: any) {
         // If creation fails with "already exists" error (409), search again and use existing
-        if (createError.response?.status === 409 || 
-            createError.response?.data?.message?.includes('already exists') ||
-            createError.response?.data?.code === 'CANONICAL_NAME_EXISTS') {
+        if (createError.response?.status === 409 ||
+          createError.response?.data?.message?.includes('already exists') ||
+          createError.response?.data?.code === 'CANONICAL_NAME_EXISTS') {
           console.log('⚠️ Deity creation failed - entity already exists, searching for it...')
-          
+
           // Search again with a broader query
           const retrySearch = await deityAPI.listDeities({ size: 100 })
           if (retrySearch.data.success && retrySearch.data.data?.content) {
@@ -331,14 +364,14 @@ export const deityAPI = {
                 return deityName === searchName || deityName.includes(searchName) || searchName.includes(deityName)
               }
             )
-            
+
             if (existingDeity) {
               const deityId = existingDeity.id || existingDeity.deityId
               console.log(`✅ Found existing deity after conflict: ${deityId}`)
               return deityId
             }
           }
-          
+
           // If still not found, throw the original error
           throw createError
         }

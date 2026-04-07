@@ -14,7 +14,7 @@ export default function Home() {
     console.log('🪔 Home page effect:', { user, isLoading })
     if (!isLoading && user) {
       console.log('🙏 User authenticated, redirecting to dashboard')
-      router.push('/dashboard')
+      router.replace('/dashboard')
     }
   }, [user, isLoading, router])
 

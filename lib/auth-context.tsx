@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { clearStoredAuth, getStoredAuth, persistAuth } from "@/lib/auth";
 
 interface User {
   bio: string;
@@ -32,16 +33,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check for stored auth data on mount
-    const storedToken = localStorage.getItem("temple_connect_token");
-    const storedUser = localStorage.getItem("temple_connect_user");
+    const { token: storedToken, user: storedUser } = getStoredAuth();
 
     if (storedToken && storedUser) {
       setToken(storedToken);
-      setUser(JSON.parse(storedUser));
-      // Also set cookie for middleware
-      document.cookie = `temple_connect_token=${storedToken}; path=/; max-age=86400`;
+      setUser(storedUser);
     }
+
     setIsLoading(false);
   }, []);
 
@@ -49,21 +47,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     console.log("🪔 Login function called with:", { userData, authToken });
     setUser(userData);
     setToken(authToken);
-    localStorage.setItem("temple_connect_token", authToken);
-    localStorage.setItem("temple_connect_user", JSON.stringify(userData));
-    // Also set cookie for middleware
-    document.cookie = `temple_connect_token=${authToken}; path=/; max-age=86400`;
+    persistAuth(userData, authToken);
     console.log("🙏 User state updated, user:", userData);
   };
 
   const logout = () => {
     setUser(null);
     setToken(null);
-    localStorage.removeItem("temple_connect_token");
-    localStorage.removeItem("temple_connect_user");
-    // Also clear cookie
-    document.cookie =
-      "temple_connect_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    clearStoredAuth();
   };
 
   return (

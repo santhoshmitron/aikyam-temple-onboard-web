@@ -1,6 +1,7 @@
 'use client'
 
 import { useAuth } from '@/lib/auth-context'
+import { isTokenExpired } from '@/lib/auth'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import LoadingSpinner from './LoadingSpinner'
@@ -10,20 +11,27 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, isLoading } = useAuth()
+  const { user, token, logout, isLoading } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      router.push('/login')
+    if (isLoading) {
+      return
     }
-  }, [user, isLoading, router])
+
+    if (!user || isTokenExpired(token)) {
+      if (isTokenExpired(token)) {
+        logout()
+      }
+      router.replace('/login')
+    }
+  }, [user, token, logout, isLoading, router])
 
   if (isLoading) {
     return <LoadingSpinner />
   }
 
-  if (!user) {
+  if (!user || isTokenExpired(token)) {
     return null
   }
 
